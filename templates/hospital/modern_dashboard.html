@@ -1,0 +1,398 @@
+{% extends 'hospital/base_modern.html' %}
+
+{% block title %}Dashboard - HMS Pro{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-0">
+                        <i class="bi bi-speedometer2 me-2"></i>
+                        Welcome back, {{ user.get_full_name|default:user.username }}!
+                    </h1>
+                    <p class="text-muted mb-0">Here's what's happening with your hospital today</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-primary" onclick="refreshDashboard()">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#quickActionModal">
+                        <i class="bi bi-plus-circle"></i> Quick Action
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="stats-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="text-white mb-0">{{ total_patients|default:"0" }}</h3>
+                        <p class="text-white-50 mb-0">Total Patients</p>
+                    </div>
+                    <div class="stats-icon">
+                        <i class="bi bi-people-fill" style="font-size: 3rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="stats-card" style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="text-white mb-0">{{ total_doctors|default:"0" }}</h3>
+                        <p class="text-white-50 mb-0">Active Doctors</p>
+                    </div>
+                    <div class="stats-icon">
+                        <i class="bi bi-stethoscope" style="font-size: 3rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="stats-card" style="background: linear-gradient(135deg, #27ae60 0%, #229954 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="text-white mb-0">{{ total_appointments|default:"0" }}</h3>
+                        <p class="text-white-50 mb-0">Today's Appointments</p>
+                    </div>
+                    <div class="stats-icon">
+                        <i class="bi bi-calendar-check" style="font-size: 3rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="stats-card" style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="text-white mb-0">{{ pending_approvals|default:"0" }}</h3>
+                        <p class="text-white-50 mb-0">Pending Approvals</p>
+                    </div>
+                    <div class="stats-icon">
+                        <i class="bi bi-clock-history" style="font-size: 3rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Row -->
+    <div class="row">
+        <!-- Recent Activities -->
+        <div class="col-lg-8 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-activity me-2"></i>Recent Activities
+                    </h5>
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm active" data-filter="all">All</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="appointments">Appointments</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="patients">Patients</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="doctors">Doctors</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="activity-list">
+                        {% for activity in recent_activities|slice:":10" %}
+                        <div class="activity-item d-flex align-items-center p-3 border-bottom" data-type="{{ activity.type }}">
+                            <div class="activity-icon me-3">
+                                {% if activity.type == 'appointment' %}
+                                    <i class="bi bi-calendar-check text-primary"></i>
+                                {% elif activity.type == 'patient' %}
+                                    <i class="bi bi-person-plus text-success"></i>
+                                {% elif activity.type == 'doctor' %}
+                                    <i class="bi bi-stethoscope text-info"></i>
+                                {% else %}
+                                    <i class="bi bi-info-circle text-secondary"></i>
+                                {% endif %}
+                            </div>
+                            <div class="activity-content flex-grow-1">
+                                <h6 class="mb-1">{{ activity.title }}</h6>
+                                <p class="text-muted mb-0 small">{{ activity.description }}</p>
+                                <small class="text-muted">{{ activity.timestamp|timesince }} ago</small>
+                            </div>
+                            <div class="activity-actions">
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewDetails('{{ activity.id }}')">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+                            <p class="text-muted mt-2">No recent activities</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions & Notifications -->
+        <div class="col-lg-4 mb-4">
+            <!-- Quick Actions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-lightning me-2"></i>Quick Actions
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-primary" onclick="quickAction('add_patient')">
+                            <i class="bi bi-person-plus me-2"></i>Add New Patient
+                        </button>
+                        <button class="btn btn-outline-success" onclick="quickAction('add_appointment')">
+                            <i class="bi bi-calendar-plus me-2"></i>Schedule Appointment
+                        </button>
+                        <button class="btn btn-outline-info" onclick="quickAction('add_doctor')">
+                            <i class="bi bi-stethoscope me-2"></i>Add New Doctor
+                        </button>
+                        <button class="btn btn-outline-warning" onclick="quickAction('generate_report')">
+                            <i class="bi bi-file-earmark-text me-2"></i>Generate Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notifications -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-bell me-2"></i>Notifications
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="notification-list">
+                        {% for notification in notifications|slice:":5" %}
+                        <div class="notification-item d-flex align-items-start p-2 border-bottom">
+                            <div class="notification-icon me-2">
+                                {% if notification.type == 'warning' %}
+                                    <i class="bi bi-exclamation-triangle text-warning"></i>
+                                {% elif notification.type == 'info' %}
+                                    <i class="bi bi-info-circle text-info"></i>
+                                {% elif notification.type == 'success' %}
+                                    <i class="bi bi-check-circle text-success"></i>
+                                {% else %}
+                                    <i class="bi bi-bell text-secondary"></i>
+                                {% endif %}
+                            </div>
+                            <div class="notification-content flex-grow-1">
+                                <p class="mb-1 small">{{ notification.message }}</p>
+                                <small class="text-muted">{{ notification.timestamp|timesince }} ago</small>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center py-3">
+                            <i class="bi bi-check-circle text-success" style="font-size: 2rem;"></i>
+                            <p class="text-muted mt-2 small">All caught up!</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-graph-up me-2"></i>Appointment Trends
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="appointmentChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-pie-chart me-2"></i>Department Distribution
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="departmentChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Action Modal -->
+<div class="modal fade" id="quickActionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Quick Action</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary" onclick="quickAction('add_patient')">
+                        <i class="bi bi-person-plus me-2"></i>Add New Patient
+                    </button>
+                    <button class="btn btn-outline-success" onclick="quickAction('add_appointment')">
+                        <i class="bi bi-calendar-plus me-2"></i>Schedule Appointment
+                    </button>
+                    <button class="btn btn-outline-info" onclick="quickAction('add_doctor')">
+                        <i class="bi bi-stethoscope me-2"></i>Add New Doctor
+                    </button>
+                    <button class="btn btn-outline-warning" onclick="quickAction('generate_report')">
+                        <i class="bi bi-file-earmark-text me-2"></i>Generate Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Dashboard functionality
+    function refreshDashboard() {
+        const refreshBtn = event.target;
+        setLoadingState(refreshBtn, true);
+        
+        // Simulate refresh delay
+        setTimeout(() => {
+            setLoadingState(refreshBtn, false);
+            showToast('Dashboard refreshed successfully!', 'success');
+            location.reload();
+        }, 1000);
+    }
+    
+    function quickAction(action) {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('quickActionModal'));
+        modal.hide();
+        
+        switch(action) {
+            case 'add_patient':
+                window.location.href = '{% url "admin-add-patient" %}';
+                break;
+            case 'add_appointment':
+                window.location.href = '{% url "admin-add-appointment" %}';
+                break;
+            case 'add_doctor':
+                window.location.href = '{% url "admin-add-doctor" %}';
+                break;
+            case 'generate_report':
+                showToast('Report generation started...', 'info');
+                break;
+        }
+    }
+    
+    function viewDetails(id) {
+        showToast('Viewing details for item ' + id, 'info');
+        // Implement view details functionality
+    }
+    
+    // Activity filtering
+    document.querySelectorAll('[data-filter]').forEach(button => {
+        button.addEventListener('click', function() {
+            const filter = this.getAttribute('data-filter');
+            
+            // Update active button
+            document.querySelectorAll('[data-filter]').forEach(btn => btn.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Filter activities
+            document.querySelectorAll('.activity-item').forEach(item => {
+                if (filter === 'all' || item.getAttribute('data-type') === filter) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    });
+    
+    // Charts initialization
+    document.addEventListener('DOMContentLoaded', function() {
+        // Appointment Trends Chart
+        const appointmentCtx = document.getElementById('appointmentChart').getContext('2d');
+        new Chart(appointmentCtx, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Appointments',
+                    data: [12, 19, 15, 25, 22, 18, 14],
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+        
+        // Department Distribution Chart
+        const departmentCtx = document.getElementById('departmentChart').getContext('2d');
+        new Chart(departmentCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Cardiology', 'Dermatology', 'Emergency', 'Pediatrics', 'Surgery'],
+                datasets: [{
+                    data: [30, 20, 15, 25, 10],
+                    backgroundColor: [
+                        '#3498db',
+                        '#e74c3c',
+                        '#f39c12',
+                        '#27ae60',
+                        '#9b59b6'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    });
+    
+    // Auto-refresh dashboard every 5 minutes
+    setInterval(() => {
+        // Only refresh if user is active
+        if (!document.hidden) {
+            // Refresh data without full page reload
+            console.log('Auto-refreshing dashboard data...');
+        }
+    }, 5 * 60 * 1000);
+</script>
+{% endblock %}
